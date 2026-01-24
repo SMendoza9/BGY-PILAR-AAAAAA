@@ -2482,31 +2482,32 @@
                 initializeBarangayClearanceSection();
             }
             
-            // Initialize birthday-age functionality if birthday field was added
-            if (!addedFields.birthday) {
-                const birthdayField = document.getElementById('birthday');
-                const ageField = document.getElementById('age');
+                        // Initialize birthday-age functionality if birthday field exists
+            const birthdayField = document.getElementById('birthday');
+            const ageField = document.getElementById('age');
+            
+            if (birthdayField && ageField && !birthdayField.hasAttribute('data-listener-added')) {
+                // Set max date to today
+                const today = new Date().toISOString().split('T')[0];
+                birthdayField.max = today;
                 
-                if (birthdayField && ageField) {
-                    // Set max date to today
-                    const today = new Date().toISOString().split('T')[0];
-                    birthdayField.max = today;
-                    
-                    birthdayField.addEventListener('change', function() {
-                        if (this.value) {
-                            const birthDate = new Date(this.value);
-                            const today = new Date();
-                            let calculatedAge = today.getFullYear() - birthDate.getFullYear();
-                            const monthDiff = today.getMonth() - birthDate.getMonth();
-                            
-                            if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
-                                calculatedAge--;
-                            }
-                            
-                            ageField.value = calculatedAge;
+                birthdayField.addEventListener('change', function() {
+                    if (this.value) {
+                        const birthDate = new Date(this.value);
+                        const today = new Date();
+                        let calculatedAge = today.getFullYear() - birthDate.getFullYear();
+                        const monthDiff = today.getMonth() - birthDate.getMonth();
+                        
+                        if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+                            calculatedAge--;
                         }
-                    });
-                }
+                        
+                        ageField.value = calculatedAge;
+                    }
+                });
+                
+                // Mark that listener has been added to prevent duplicates
+                birthdayField.setAttribute('data-listener-added', 'true');
             }
             
             // Initialize place of birth field if added
