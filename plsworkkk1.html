@@ -2201,9 +2201,13 @@
             document.getElementById('applyFilters').addEventListener('click', applyFilters);
             document.getElementById('resetFilters').addEventListener('click', resetFilters);
             
-            // Enable instant search for applicant names
+            // Enable instant search for applicant names with debouncing
+            let searchDebounceTimer;
             filterName.addEventListener('input', () => {
-                populateApplicationsTable();
+                clearTimeout(searchDebounceTimer);
+                searchDebounceTimer = setTimeout(() => {
+                    applyFilters(); // Use applyFilters to ensure all filters are applied together
+                }, 300); // 300ms debounce delay
             });
 
             // Export all applications
@@ -3292,10 +3296,10 @@
                 if (app.status === 'Approved') statusClass = 'status-approved';
                 if (app.status === 'Rejected') statusClass = 'status-rejected';
 
-                // Determine export status emoji
-                let exportEmoji = '📤'; // ready to save (not yet exported)
-                if (app.exportStatus === 'exported') exportEmoji = '✔';
-                if (app.exportStatus === 'failed') exportEmoji = '⚠';
+                // Determine export status emoji with accessibility
+                let exportEmoji = '<span aria-label="Ready to save" role="img">📤</span>'; // ready to save (not yet exported)
+                if (app.exportStatus === 'exported') exportEmoji = '<span aria-label="Already saved" role="img">✔</span>';
+                if (app.exportStatus === 'failed') exportEmoji = '<span aria-label="Failed to save" role="img">⚠</span>';
 
                 // APPROVE becomes PRINT once approved
                 const approveOrPrintBtn = (app.status === 'Approved')
