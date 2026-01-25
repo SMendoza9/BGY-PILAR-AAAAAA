@@ -556,20 +556,25 @@
         }
 
         .action-buttons {
-            display: flex;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: auto auto;
             gap: 8px;
-            flex-wrap: wrap;
+            max-width: 300px;
         }
 
         .action-btn {
-            padding: 6px 12px;
+            padding: 8px 12px;
             border: none;
             border-radius: 4px;
             cursor: pointer;
-            font-size: 0.9rem;
+            font-size: 0.85rem;
             display: flex;
             align-items: center;
+            justify-content: center;
             gap: 5px;
+            white-space: nowrap;
+            min-width: 130px;
         }
 
         .view-btn {
@@ -589,6 +594,11 @@
 
         .print-btn {
             background-color: #6c757d;
+            color: white;
+        }
+        
+        .new-app-btn {
+            background-color: var(--orange);
             color: white;
         }
 
@@ -705,6 +715,13 @@
         .filter-btn {
             align-self: flex-end;
             padding: 10px 20px;
+        }
+        
+        .filter-buttons-container {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            align-self: flex-end;
         }
 
         /* Form View Modal */
@@ -1208,13 +1225,15 @@
                     <input type="date" id="filterDateEnd">
                 </div>
                 
-                <button class="nav-btn primary-btn filter-btn" id="applyFilters">
-                    <i class="fas fa-filter"></i> Apply Filters
-                </button>
-                
-                <button class="nav-btn secondary-btn filter-btn" id="resetFilters">
-                    <i class="fas fa-redo"></i> Reset
-                </button>
+                <div class="filter-buttons-container">
+                    <button class="nav-btn primary-btn filter-btn" id="applyFilters">
+                        <i class="fas fa-filter"></i> Apply Filters
+                    </button>
+                    
+                    <button class="nav-btn secondary-btn filter-btn" id="resetFilters">
+                        <i class="fas fa-redo"></i> Reset
+                    </button>
+                </div>
             </div>
             
             <div class="table-container">
@@ -1251,17 +1270,6 @@
                 </div>
             </div>
 
-            <div class="queue-panel" id="queuePanel">
-                <h4>
-                    Export Queue (Local)
-                    <span class="queue-badge" id="queueCountBadge">0</span>
-                </h4>
-                <div class="helper-text" id="onlineStatusText">Status: Checking...</div>
-                <div class="queue-list" id="queueList"></div>
-                <div class="helper-text" id="queueHelpText">
-                    This queue is for records that have not been exported yet. Since you chose no cloud sync, exporting is the “send to spreadsheet” step.
-                </div>
-            </div>
         </div>
 
         <!-- Resident Registration Form (kept but not used as main flow anymore) -->
@@ -1702,7 +1710,7 @@
         // =========================
         if (applicantsDatabase.length === 0) {
             const sampleApplicant1 = {
-                id: Date.now(),
+                id: generateApplicationId(),
                 lastName: 'SANTOS',
                 firstName: 'JUAN',
                 middleName: 'DELA CRUZ',
@@ -1726,7 +1734,7 @@
             };
             
             const sampleApplicant2 = {
-                id: Date.now() + 1,
+                id: generateApplicationId(),
                 lastName: 'SANTOS',
                 firstName: 'JUAN',
                 middleName: 'DELA CRUZ',
@@ -1926,6 +1934,7 @@
         let selectedApplicationPurposes = [];
         let certificatePurposeSelects = {};
         let selectedViewedApplicantId = null;
+        let formOriginScreen = 'accessScreen'; // Track where the form was opened from
 
         // Track which fields have been added to avoid duplicates
         let addedFields = {
@@ -1979,6 +1988,7 @@
             // Main navigation
             if (applicantBtn) {
                 applicantBtn.addEventListener('click', () => {
+                    formOriginScreen = 'accessScreen';
                     accessScreen.classList.add('hidden');
                     applicantForm.classList.remove('hidden');
                     resetApplicationForm();
@@ -2005,7 +2015,12 @@
             cancelApplicantForm.addEventListener('click', () => {
                 if (confirm('Are you sure you want to cancel? All entered data will be lost.')) {
                     applicantForm.classList.add('hidden');
-                    accessScreen.classList.remove('hidden');
+                    if (formOriginScreen === 'memberDashboard') {
+                        memberDashboard.classList.remove('hidden');
+                    } else {
+                        accessScreen.classList.remove('hidden');
+                    }
+                    formOriginScreen = 'accessScreen'; // Reset to default
                 }
             });
             
@@ -2060,6 +2075,7 @@
             });
 
             staffCreateApplicationBtn.addEventListener('click', () => {
+                formOriginScreen = 'memberDashboard';
                 memberDashboard.classList.add('hidden');
                 applicantForm.classList.remove('hidden');
                 resetApplicationForm();
@@ -2185,6 +2201,15 @@
             // Applications Management
             document.getElementById('applyFilters').addEventListener('click', applyFilters);
             document.getElementById('resetFilters').addEventListener('click', resetFilters);
+            
+            // Enable instant search for applicant names with debouncing
+            let searchDebounceTimer;
+            filterName.addEventListener('input', () => {
+                clearTimeout(searchDebounceTimer);
+                searchDebounceTimer = setTimeout(() => {
+                    applyFilters(); // Use applyFilters to ensure all filters are applied together
+                }, 300); // 300ms debounce delay
+            });
 
             // Export all applications
             document.getElementById('exportApplications').addEventListener('click', () => {
@@ -2291,7 +2316,7 @@
         // =========================
         function buildBaseApplicant(formData, purposeName, todayISO, isMultiPurpose) {
             const applicant = {
-                id: Date.now() + Math.random(),
+                id: generateApplicationId(),
                 lastName: formData.lastName,
                 firstName: formData.firstName,
                 middleName: formData.middleName,
@@ -3272,6 +3297,11 @@
                 if (app.status === 'Approved') statusClass = 'status-approved';
                 if (app.status === 'Rejected') statusClass = 'status-rejected';
 
+                // Determine export status emoji with accessibility
+                let exportEmoji = '<span aria-label="Ready to save" role="img">📤</span>'; // ready to save (not yet exported)
+                if (app.exportStatus === 'exported') exportEmoji = '<span aria-label="Already saved" role="img">✔</span>';
+                if (app.exportStatus === 'failed') exportEmoji = '<span aria-label="Failed to save" role="img">⚠</span>';
+
                 // APPROVE becomes PRINT once approved
                 const approveOrPrintBtn = (app.status === 'Approved')
                     ? `<button class="action-btn print-btn" onclick="printApplication(${JSON.stringify(app.id)})">
@@ -3286,11 +3316,14 @@
                     <td>${app.lastName}, ${app.firstName} ${app.middleName || ''}</td>
                     <td>${app.purpose}</td>
                     <td>${app.dateSubmitted}</td>
-                    <td><span class="status-badge ${statusClass}">${app.status.toUpperCase()}</span></td>
+                    <td>${exportEmoji} <span class="status-badge ${statusClass}">${app.status.toUpperCase()}</span></td>
                     <td>
                         <div class="action-buttons">
                             <button class="action-btn view-btn" onclick="viewApplicationDetails(${JSON.stringify(app.id)})">
                                 <i class="fas fa-eye"></i> View
+                            </button>
+                            <button class="action-btn new-app-btn" onclick="createNewApplicationFromExisting(${JSON.stringify(app.id)})">
+                                <i class="fas fa-plus"></i> New Application
                             </button>
                             ${approveOrPrintBtn}
                             <button class="action-btn reject-btn" onclick="rejectApplication(${JSON.stringify(app.id)})">
@@ -3473,6 +3506,43 @@
             `;
             
             formViewModal.classList.remove('hidden');
+        }
+
+        function createNewApplicationFromExisting(appId) {
+            const applicant = applicantsDatabase.find(app => app.id === appId);
+            if (!applicant) {
+                alert('Application not found!');
+                return;
+            }
+            
+            // Pre-fill form with applicant's data
+            document.getElementById('lastName').value = applicant.lastName || '';
+            document.getElementById('firstName').value = applicant.firstName || '';
+            document.getElementById('middleName').value = applicant.middleName || '';
+            
+            if (applicant.contactNumber) {
+                document.getElementById('contactNumber').value = applicant.contactNumber;
+            }
+            if (applicant.birthday) {
+                document.getElementById('birthday').value = applicant.birthday;
+            }
+            if (applicant.age) {
+                document.getElementById('age').value = applicant.age;
+            }
+            if (applicant.sex) {
+                document.getElementById('sex').value = applicant.sex;
+            }
+            if (applicant.nationality) {
+                document.getElementById('nationality').value = applicant.nationality;
+            }
+            if (applicant.birthPlace) {
+                document.getElementById('birthPlace').value = applicant.birthPlace;
+            }
+            
+            // Switch to form
+            formOriginScreen = 'memberDashboard';
+            applicationsManagementScreen.classList.add('hidden');
+            applicantForm.classList.remove('hidden');
         }
 
         function approveApplication(appId) {
@@ -3833,7 +3903,10 @@
                 const now = new Date().toISOString();
                 apps.forEach(a => {
                     const idx = applicantsDatabase.findIndex(x => x.id === a.id);
-                    if (idx !== -1) applicantsDatabase[idx].exportedAt = now;
+                    if (idx !== -1) {
+                        applicantsDatabase[idx].exportedAt = now;
+                        applicantsDatabase[idx].exportStatus = 'exported';
+                    }
                 });
 
                 // Remove exported from queue
@@ -3842,6 +3915,7 @@
                 localStorage.setItem('applicantsDatabase', JSON.stringify(applicantsDatabase));
 
                 refreshQueueUI();
+                populateApplicationsTable();
                 alert(`Exported ${apps.length} queued record(s) to Excel and marked them as exported.`);
             } else {
                 alert('Exported to Excel (read-only). Note: this does not mark items as exported.');
@@ -3851,6 +3925,29 @@
         // =========================
         // Helper Functions
         // =========================
+        function generateApplicationId() {
+            const currentYear = new Date().getFullYear();
+            
+            // Get or initialize counter from localStorage
+            let idCounter = JSON.parse(localStorage.getItem('idCounter') || '{}');
+            
+            // Check if year has changed, reset counter
+            if (!idCounter.year || idCounter.year !== currentYear) {
+                idCounter = {
+                    year: currentYear,
+                    count: 1
+                };
+            } else {
+                idCounter.count += 1;
+            }
+            
+            // Save counter back to localStorage
+            localStorage.setItem('idCounter', JSON.stringify(idCounter));
+            
+            // Return formatted ID: "YYYY - N"
+            return `${currentYear} - ${idCounter.count}`;
+        }
+
         function resetApplicationForm() {
             applicationForm.reset();
             selectedApplicationPurposes = [];
@@ -3951,6 +4048,7 @@
         window.rejectApplication = rejectApplication;
         window.selectResident = selectResident;
         window.printApplication = printApplication;
+        window.createNewApplicationFromExisting = createNewApplicationFromExisting;
     </script>
 </body>
 </html>
